@@ -15,8 +15,8 @@ from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib import colors
 
 app = Flask(__name__)
-app.config['SECRET_KEY'] = 'boutique_atlantis_secure_2026'
-app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///database.db'
+app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'boutique_atlantis_secure_2026')
+app.config['SQLALCHEMY_DATABASE_URI'] = os.environ.get('DATABASE_URL', 'sqlite:///database.db')
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['UPLOAD_FOLDER'] = 'static/uploads'
 app.config['ALLOWED_EXTENSIONS'] = {'png', 'jpg', 'jpeg', 'webp'}
@@ -72,8 +72,6 @@ def asegurar_columnas_variante():
         columnas = [row[1] for row in conn.execute(text("PRAGMA table_info(producto_variante)")).fetchall()]
         if 'imagen' not in columnas:
             conn.execute(text("ALTER TABLE producto_variante ADD COLUMN imagen VARCHAR(255)"))
-
-# --- MODELOS DE BASE DE DATOS ---
 
 class Usuario(UserMixin, db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -140,8 +138,6 @@ class DetalleVenta(db.Model):
 def load_user(user_id):
     return Usuario.query.get(int(user_id))
 
-# --- RUTAS DE AUTENTICACIÓN Y NAVEGACIÓN ---
-
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
@@ -186,8 +182,6 @@ def dashboard():
 def pos():
     return render_template('pos.html')
 
-# --- CONFIGURACIÓN DE QR BANCARIO Y FONDO DEL DASHBOARD ---
-
 @app.route('/configuracion/qr', methods=['POST'])
 @login_required
 def actualizar_qr():
@@ -231,8 +225,6 @@ def restablecer_fondo():
     limpiar_archivos_fondo_dashboard()
     flash('Fondo del dashboard restablecido.', 'success')
     return redirect(url_for('dashboard'))
-
-# --- MÓDULO DE INVENTARIO Y CRUD ---
 
 @app.route('/inventario')
 @login_required
@@ -372,8 +364,6 @@ def eliminar_variante(id):
     flash('Artículo eliminado.', 'success')
     return redirect(url_for('inventario'))
 
-# --- MÓDULO DE GESTIÓN DE USUARIOS ---
-
 @app.route('/usuarios')
 @login_required
 def gestionar_usuarios():
@@ -466,8 +456,6 @@ def eliminar_usuario(id):
     db.session.commit()
     flash('Usuario eliminado del sistema.', 'success')
     return redirect(url_for('gestionar_usuarios'))
-
-# --- HISTORIAL, CAJA Y APIS ---
 
 @app.route('/ventas/historial')
 @login_required
@@ -673,85 +661,124 @@ def exportar_reporte_pdf():
     buffer.seek(0)
     return send_file(buffer, as_attachment=False, mimetype='application/pdf', download_name='reporte_filtrado_atlantis.pdf')
 
+def inicializar_base_datos():
+    try:
+        with app.app_context():
+            db.create_all()
+            asegurar_columnas_venta()
+            asegurar_columnas_variante()
+
+            if not Usuario.query.filter_by(username='propietario').first():
+                prop = Usuario(
+                    username='propietario',
+                    password_hash=generate_password_hash('admin123'),
+                    nombre='Edwin Omar Apaza Ajnota',
+                    rol='propietario',
+                    telefono='75231749',
+                    ci='12956469 LP',
+                    en_linea=True
+                )
+                vend = Usuario(
+                    username='vendedor',
+                    password_hash=generate_password_hash('vend123'),
+                    nombre='Carlos Vendedor',
+                    rol='vendedor',
+                    telefono='71111111',
+                    ci='7000000 LP',
+                    en_linea=False
+                )
+                vend2 = Usuario(
+                    username='Ruth',
+                    password_hash=generate_password_hash('ruth123'),
+                    nombre='Ruth Pairumani Choque',
+                    rol='vendedor',
+                    telefono='67143598',
+                    ci='4893122',
+                    en_linea=False
+                )
+                db.session.add_all([prop, vend, vend2])
+                db.session.commit()
+
+            if not Categoria.query.first():
+                c1 = Categoria(nombre="Poleras y Blusas")
+                c2 = Categoria(nombre="Pantalones y Jeans")
+                c3 = Categoria(nombre="Chaquetas y Abrigos")
+                c4 = Categoria(nombre="Vestidos de Gala")
+                c5 = Categoria(nombre="Calzado Femenino")
+                c6 = Categoria(nombre="Accesorios & Carteras")
+
+                m1 = Marca(nombre="Zara")
+                m2 = Marca(nombre="Nike")
+                m3 = Marca(nombre="Levi's")
+                m4 = Marca(nombre="Mango")
+                m5 = Marca(nombre="Studio F")
+                m6 = Marca(nombre="GUESS")
+
+                db.session.add_all([c1, c2, c3, c4, c5, c6, m1, m2, m3, m4, m5, m6])
+                db.session.commit()
+
+                prendas = [
+                    ("Polera Oversize Estampada", c1, m1, [
+                        ("POL-ZAR-01", "S", "Blanco", 45.0, 95.0, 15),
+                        ("POL-ZAR-02", "M", "Negro", 45.0, 95.0, 10),
+                        ("POL-ZAR-03", "L", "Rosado Pastel", 45.0, 95.0, 3)
+                    ]),
+                    ("Blusa Satinada Manga Larga", c1, m4, [
+                        ("BLU-MAN-01", "S", "Champagne", 65.0, 130.0, 8),
+                        ("BLU-MAN-02", "M", "Perla", 65.0, 130.0, 5)
+                    ]),
+                    ("Jean Slim Fit High Waist", c2, m3, [
+                        ("JEA-LEV-01", "38", "Azul Indigo", 120.0, 250.0, 12),
+                        ("JEA-LEV-02", "40", "Negro Washed", 120.0, 250.0, 2)
+                    ]),
+                    ("Pantalón Palazzo de Lino", c2, m1, [
+                        ("PAN-ZAR-01", "S", "Beige", 90.0, 180.0, 7),
+                        ("PAN-ZAR-02", "M", "Verde Olivo", 90.0, 180.0, 6)
+                    ]),
+                    ("Chaqueta Cuerina Biker", c3, m4, [
+                        ("CHA-MAN-01", "M", "Café Oscuro", 180.0, 380.0, 5),
+                        ("CHA-MAN-02", "L", "Negro", 180.0, 380.0, 1)
+                    ]),
+                    ("Abrigo Paño de Lana Elegante", c3, m5, [
+                        ("ABR-STU-01", "M", "Camel", 250.0, 520.0, 4)
+                    ]),
+                    ("Vestido Cocktail Ajustado", c4, m5, [
+                        ("VES-STU-01", "S", "Rojo Vinoso", 150.0, 320.0, 6),
+                        ("VES-STU-02", "M", "Esmeralda", 150.0, 320.0, 2)
+                    ]),
+                    ("Vestido Noche Largo Satin", c4, m6, [
+                        ("VES-GUE-01", "S", "Azul Noche", 220.0, 480.0, 3)
+                    ]),
+                    ("Zapatillas Urbanas Platform", c5, m2, [
+                        ("ZAP-NIK-36", "36", "Blanco/Rosado", 140.0, 290.0, 10),
+                        ("ZAP-NIK-37", "37", "Blanco/Negro", 140.0, 290.0, 8)
+                    ]),
+                    ("Cartera Cuero Monograma", c6, m6, [
+                        ("CAR-GUE-01", "Única", "Negro Gold", 160.0, 350.0, 4)
+                    ])
+                ]
+
+                for nombre_p, cat, marc, vars_list in prendas:
+                    p_base = ProductoBase(nombre=nombre_p, categoria_id=cat.id, marca_id=marc.id)
+                    db.session.add(p_base)
+                    db.session.commit()
+
+                    for sku, talla, color, pc, pv, stock in vars_list:
+                        v = ProductoVariante(
+                            producto_id=p_base.id,
+                            sku=sku,
+                            talla=talla,
+                            color=color,
+                            precio_compra=pc,
+                            precio=pv,
+                            stock_actual=stock
+                        )
+                        db.session.add(v)
+                    db.session.commit()
+    except Exception as e:
+        app.logger.error(f"Error al inicializar base de datos: {e}")
+
+inicializar_base_datos()
+
 if __name__ == '__main__':
-    with app.app_context():
-        db.create_all()
-        asegurar_columnas_venta()
-        asegurar_columnas_variante()
-        if not Usuario.query.filter_by(username='propietario').first():
-            prop = Usuario(username='propietario', password_hash=generate_password_hash('admin123'), nombre='Edwin Omar Apaza Ajnota', rol='propietario', telefono='75231749', ci='12956469 LP', en_linea=True)
-            vend = Usuario(username='vendedor', password_hash=generate_password_hash('vend123'), nombre='Carlos Vendedor', rol='vendedor', telefono='71111111', ci='7000000 LP', en_linea=False)
-            vend2 = Usuario(username='Ruth', password_hash=generate_password_hash('ruth123'), nombre='Ruth Pairumani Choque', rol='vendedor', telefono='67143598', ci='4893122', en_linea=False)
-            db.session.add_all([prop, vend, vend2])
-            db.session.commit()
-
-        if not Categoria.query.first():
-            c1 = Categoria(nombre="Poleras y Blusas")
-            c2 = Categoria(nombre="Pantalones y Jeans")
-            c3 = Categoria(nombre="Chaquetas y Abrigos")
-            c4 = Categoria(nombre="Vestidos de Gala")
-            c5 = Categoria(nombre="Calzado Femenino")
-            c6 = Categoria(nombre="Accesorios & Carteras")
-
-            m1 = Marca(nombre="Zara")
-            m2 = Marca(nombre="Nike")
-            m3 = Marca(nombre="Levi's")
-            m4 = Marca(nombre="Mango")
-            m5 = Marca(nombre="Studio F")
-            m6 = Marca(nombre="GUESS")
-
-            db.session.add_all([c1, c2, c3, c4, c5, c6, m1, m2, m3, m4, m5, m6])
-            db.session.commit()
-
-            prendas = [
-                ("Polera Oversize Estampada", c1, m1, [
-                    ("POL-ZAR-01", "S", "Blanco", 45.0, 95.0, 15),
-                    ("POL-ZAR-02", "M", "Negro", 45.0, 95.0, 10),
-                    ("POL-ZAR-03", "L", "Rosado Pastel", 45.0, 95.0, 3)
-                ]),
-                ("Blusa Satinada Manga Larga", c1, m4, [
-                    ("BLU-MAN-01", "S", "Champagne", 65.0, 130.0, 8),
-                    ("BLU-MAN-02", "M", "Perla", 65.0, 130.0, 5)
-                ]),
-                ("Jean Slim Fit High Waist", c2, m3, [
-                    ("JEA-LEV-01", "38", "Azul Indigo", 120.0, 250.0, 12),
-                    ("JEA-LEV-02", "40", "Negro Washed", 120.0, 250.0, 2)
-                ]),
-                ("Pantalón Palazzo de Lino", c2, m1, [
-                    ("PAN-ZAR-01", "S", "Beige", 90.0, 180.0, 7),
-                    ("PAN-ZAR-02", "M", "Verde Olivo", 90.0, 180.0, 6)
-                ]),
-                ("Chaqueta Cuerina Biker", c3, m4, [
-                    ("CHA-MAN-01", "M", "Café Oscuro", 180.0, 380.0, 5),
-                    ("CHA-MAN-02", "L", "Negro", 180.0, 380.0, 1)
-                ]),
-                ("Abrigo Paño de Lana Elegante", c3, m5, [
-                    ("ABR-STU-01", "M", "Camel", 250.0, 520.0, 4)
-                ]),
-                ("Vestido Cocktail Ajustado", c4, m5, [
-                    ("VES-STU-01", "S", "Rojo Vinoso", 150.0, 320.0, 6),
-                    ("VES-STU-02", "M", "Esmeralda", 150.0, 320.0, 2)
-                ]),
-                ("Vestido Noche Largo Satin", c4, m6, [
-                    ("VES-GUE-01", "S", "Azul Noche", 220.0, 480.0, 3)
-                ]),
-                ("Zapatillas Urbanas Platform", c5, m2, [
-                    ("ZAP-NIK-36", "36", "Blanco/Rosado", 140.0, 290.0, 10),
-                    ("ZAP-NIK-37", "37", "Blanco/Negro", 140.0, 290.0, 8)
-                ]),
-                ("Cartera Cuero Monograma", c6, m6, [
-                    ("CAR-GUE-01", "Única", "Negro Gold", 160.0, 350.0, 4)
-                ])
-            ]
-
-            for nombre_p, cat, marc, vars_list in prendas:
-                p_base = ProductoBase(nombre=nombre_p, categoria_id=cat.id, marca_id=marc.id)
-                db.session.add(p_base)
-                db.session.commit()
-
-                for sku, talla, color, pc, pv, stock in vars_list:
-                    v = ProductoVariante(producto_id=p_base.id, sku=sku, talla=talla, color=color, precio_compra=pc, precio=pv, stock_actual=stock)
-                    db.session.add(v)
-                db.session.commit()
-
     app.run(debug=True)
