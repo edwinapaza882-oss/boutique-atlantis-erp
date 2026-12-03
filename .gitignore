@@ -1,0 +1,10 @@
+@"
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+instance/
+*.db-journal
+.DS_Store
+Thumbs.db
+"@ | Out-File -FilePath .gitignore -Encoding utf8

@@ -1,0 +1,589 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+    .pos-glass-panel {
+        background: rgba(28, 22, 18, 0.68);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        border: 1px solid rgba(212, 175, 55, 0.22);
+        box-shadow: 0 20px 45px -15px rgba(0, 0, 0, 0.65);
+    }
+    .pos-card-float {
+        background: rgba(36, 28, 23, 0.72);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border: 1px solid rgba(212, 175, 55, 0.18);
+        transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .pos-card-float:hover {
+        transform: translateY(-4px);
+        background: rgba(46, 36, 29, 0.88);
+        border-color: rgba(251, 191, 36, 0.5);
+        box-shadow: 0 16px 30px -10px rgba(217, 119, 6, 0.28);
+    }
+    .pos-prenda-thumb {
+        background: rgba(255, 255, 255, 0.92);
+        border-bottom: 1px solid rgba(212, 175, 55, 0.18);
+    }
+    .pos-prenda-img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        object-position: center;
+        transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .pos-card-float:hover .pos-prenda-img {
+        transform: scale(1.06);
+    }
+    .pos-input {
+        background: rgba(20, 15, 12, 0.72);
+        border: 1px solid rgba(212, 175, 55, 0.22);
+        color: #f5f5f4;
+    }
+    .pos-input::placeholder {
+        color: #a8a29e;
+    }
+    .pos-input:focus {
+        outline: none;
+        border-color: rgba(251, 191, 36, 0.65);
+        box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18);
+    }
+    .pos-modal-card {
+        background: rgba(26, 20, 16, 0.94);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: 1px solid rgba(212, 175, 55, 0.3);
+        box-shadow: 0 28px 60px -15px rgba(0, 0, 0, 0.8);
+    }
+</style>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+
+    <div class="lg:col-span-2 space-y-6">
+        <div class="pos-glass-panel p-6 rounded-3xl space-y-5 transition-all duration-300">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                    <h2 class="text-lg font-bold text-amber-100 flex items-center">
+                        <i class="fa-solid fa-border-all text-amber-400 mr-2.5"></i> Catálogo de Prendas
+                    </h2>
+                    <p class="text-xs text-stone-300/80">Haz clic en cualquier cuadro para ver la prenda y agregarla a la venta.</p>
+                </div>
+                <span id="catalogo-count" class="text-xs bg-amber-500/15 text-amber-200 border border-amber-400/30 px-3 py-1 rounded-full font-semibold w-fit">
+                    0 prendas
+                </span>
+            </div>
+
+            <div class="relative">
+                <i class="fa-solid fa-magnifying-glass text-amber-300/70 absolute left-4 top-1/2 -translate-y-1/2 text-sm"></i>
+                <input type="text" id="buscar-prenda-input" oninput="filtrarCatalogo()"
+                       placeholder="Buscar prenda por nombre, marca, talla, color o código..."
+                       class="pos-input w-full pl-11 pr-10 py-3 rounded-2xl text-sm">
+                <button type="button" onclick="limpiarBusquedaCatalogo()" title="Limpiar búsqueda"
+                        class="text-stone-400 hover:text-amber-200 absolute right-3.5 top-1/2 -translate-y-1/2 text-sm transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div id="catalogo-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 max-h-[540px] overflow-y-auto pr-1">
+                <div class="col-span-full py-10 text-center text-stone-400 text-sm">
+                    Cargando catálogo de prendas...
+                </div>
+            </div>
+        </div>
+
+        <div class="pos-glass-panel rounded-3xl overflow-hidden transition-all duration-300">
+            <div class="p-6 border-b border-amber-200/15 flex justify-between items-center">
+                <h3 class="font-bold text-amber-100">Prendas en la Venta Actual</h3>
+                <span id="item-count" class="text-xs bg-white/10 text-amber-200 border border-amber-200/20 px-3 py-1 rounded-full font-semibold">0 ítems</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-stone-950/50 text-amber-200/75 text-xs uppercase font-semibold border-b border-amber-200/15">
+                            <th class="p-4">Prenda / Atributos</th>
+                            <th class="p-4">Precio U. (Bs.)</th>
+                            <th class="p-4">Cantidad</th>
+                            <th class="p-4">Subtotal (Bs.)</th>
+                            <th class="p-4 text-center">Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody id="cart-table-body" class="divide-y divide-amber-200/10 text-sm text-stone-200">
+                        <tr><td colspan="5" class="p-8 text-center text-stone-400 italic">No hay prendas agregadas a la venta actual</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="pos-glass-panel p-6 rounded-3xl h-fit space-y-6 transition-all duration-300">
+        <h2 class="text-lg font-bold text-amber-100 border-b border-amber-200/15 pb-3">Resumen de Cobro</h2>
+
+        <div class="space-y-3 text-sm">
+            <div class="flex justify-between text-stone-300">
+                <span>Subtotal</span>
+                <span id="summary-subtotal" class="font-semibold text-stone-100">Bs. 0.00</span>
+            </div>
+            <div class="flex justify-between text-lg font-extrabold text-white border-t border-amber-200/15 pt-3">
+                <span>Total a Pagar</span>
+                <span id="summary-total" class="text-amber-300">Bs. 0.00</span>
+            </div>
+        </div>
+
+        <div class="space-y-3 pt-2 border-t border-amber-200/15">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-amber-200/80">Datos del Cliente</label>
+            <input type="text" id="cliente-nombre" placeholder="Razón social o nombre del cliente"
+                   class="pos-input w-full px-4 py-2.5 rounded-2xl text-sm">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input type="text" id="cliente-id-nit" placeholder="N.° de ID o NIT"
+                       class="pos-input w-full px-4 py-2.5 rounded-2xl text-sm">
+                <input type="tel" id="cliente-celular" placeholder="N.° de celular"
+                       class="pos-input w-full px-4 py-2.5 rounded-2xl text-sm">
+            </div>
+        </div>
+
+        <div class="space-y-3 pt-2">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-amber-200/80">Método de Pago</label>
+            <select id="metodo-pago" class="pos-input w-full px-4 py-3 rounded-2xl text-sm font-medium">
+                <option value="Efectivo" class="bg-stone-900 text-stone-100">Efectivo</option>
+                <option value="QR" class="bg-stone-900 text-stone-100">Transferencia QR</option>
+            </select>
+
+            <div id="qr-verificacion-box" class="hidden p-4 rounded-2xl bg-amber-950/45 border border-amber-400/30 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-amber-200 flex items-center">
+                        <i class="fa-solid fa-qrcode mr-1.5 text-amber-400"></i> Transferencia QR
+                    </span>
+                    <button type="button" onclick="abrirModalQr()" class="text-xs font-semibold text-amber-300 hover:underline">
+                        Mostrar QR
+                    </button>
+                </div>
+                <p id="qr-estado-texto" class="text-xs text-amber-200/85 font-medium">
+                    Pendiente de confirmación bancaria.
+                </p>
+                <button type="button" id="btn-verificar-qr" onclick="verificarPagoQr()"
+                        class="w-full bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-stone-950 font-bold py-2.5 px-4 rounded-xl transition text-xs flex items-center justify-center shadow-lg shadow-amber-600/20">
+                    <i class="fa-solid fa-shield-check mr-2"></i> Verificar Pago QR
+                </button>
+            </div>
+        </div>
+
+        <button id="btn-cobrar" onclick="procesarVenta()"
+                class="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold py-4 rounded-2xl shadow-lg shadow-emerald-600/25 border border-emerald-300/20 transition-all duration-200 hover:-translate-y-0.5 text-sm flex items-center justify-center">
+            <i class="fa-solid fa-check-circle mr-2 text-lg"></i> Cobrar y Emitir Nota PDF
+        </button>
+    </div>
+
+</div>
+
+<div id="modal-prenda" onclick="if(event.target === this) cerrarModalPrenda();" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+    <div class="pos-modal-card rounded-3xl max-w-md w-full overflow-hidden">
+        <div class="flex justify-between items-center px-6 py-4 border-b border-amber-200/15">
+            <span id="modal-prenda-marca" class="text-xs font-bold uppercase tracking-wider text-amber-300">Marca</span>
+            <button type="button" onclick="cerrarModalPrenda()" class="text-stone-400 hover:text-amber-200 transition">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <div class="p-6 space-y-5">
+            <div id="modal-prenda-imagen-box" class="w-full h-64 bg-white/95 rounded-2xl border border-amber-200/25 p-3 overflow-hidden flex items-center justify-center">
+            </div>
+
+            <div class="space-y-2">
+                <div class="flex items-start justify-between gap-3">
+                    <h3 id="modal-prenda-nombre" class="text-lg font-extrabold text-white leading-snug">Nombre de Prenda</h3>
+                    <span id="modal-prenda-precio" class="text-lg font-extrabold text-amber-300 shrink-0">Bs. 0.00</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 text-xs text-stone-200">
+                    <span id="modal-prenda-atributos" class="bg-white/10 border border-amber-200/15 px-3 py-1 rounded-full font-medium">Talla · Color</span>
+                    <span id="modal-prenda-stock" class="px-3 py-1 rounded-full font-semibold">Stock: 0</span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 pt-2">
+                <button type="button" onclick="cerrarModalPrenda()"
+                        class="w-full bg-white/10 hover:bg-white/15 text-stone-200 border border-white/15 font-semibold py-3 px-4 rounded-2xl text-sm transition flex items-center justify-center">
+                    <i class="fa-solid fa-xmark mr-2"></i> Cerrar
+                </button>
+                <button type="button" id="btn-agregar-modal-prenda" onclick="confirmarAgregarDesdeModal()"
+                        class="w-full bg-gradient-to-r from-amber-600 to-rose-600 hover:from-amber-500 hover:to-rose-500 text-white font-semibold py-3 px-4 rounded-2xl text-sm shadow-lg shadow-amber-600/25 transition flex items-center justify-center">
+                    <i class="fa-solid fa-cart-plus mr-2"></i> Agregar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="modal-qr" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+    <div class="pos-modal-card rounded-3xl max-w-sm w-full p-6 text-center space-y-4">
+        <div class="flex justify-between items-center border-b border-amber-200/15 pb-3">
+            <h3 class="font-bold text-amber-100 text-base flex items-center">
+                <i class="fa-solid fa-qrcode text-amber-400 mr-2"></i> Escanear Código QR
+            </h3>
+            <button type="button" onclick="cerrarModalQr()" class="text-stone-400 hover:text-amber-200"><i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+
+        <div class="w-64 h-64 mx-auto bg-white rounded-2xl overflow-hidden border border-amber-300/30 p-2 flex items-center justify-center shadow-inner">
+            <img src="{{ url_for('static', filename='uploads/qr_pago.png') }}" alt="Código QR" class="w-full h-full object-contain" onerror="this.src='https://via.placeholder.com/250?text=QR+No+Configurado';">
+        </div>
+
+        <p class="text-xs text-stone-300 leading-relaxed">Muestra este código al cliente para que realice el pago mediante su aplicación móvil bancaria.</p>
+
+        <button type="button" onclick="cerrarModalQr()" class="w-full bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-stone-950 font-bold py-3 rounded-2xl text-sm transition shadow-lg">
+            Aceptar / Continuar Venta
+        </button>
+    </div>
+</div>
+
+<script>
+let carrito = [];
+let listaVariantesGlobal = [];
+let pagoQrVerificado = false;
+let prendaSeleccionadaModalId = null;
+
+document.addEventListener("DOMContentLoaded", function() {
+    cargarCatalogoPOS();
+
+    const selectMetodo = document.getElementById('metodo-pago');
+    selectMetodo.addEventListener('change', function() {
+        resetearVerificacionQr();
+        if (this.value === 'QR') {
+            document.getElementById('qr-verificacion-box').classList.remove('hidden');
+            abrirModalQr();
+        } else {
+            document.getElementById('qr-verificacion-box').classList.add('hidden');
+        }
+    });
+
+    document.addEventListener('keydown', function(event) {
+        if (event.key === 'Escape') {
+            cerrarModalPrenda();
+            cerrarModalQr();
+        }
+    });
+});
+
+function abrirModalPrenda(idSeleccionado) {
+    const v = listaVariantesGlobal.find(item => item.id === idSeleccionado);
+    if (!v) return;
+
+    prendaSeleccionadaModalId = v.id;
+    const sinStock = v.stock <= 0;
+
+    document.getElementById('modal-prenda-marca').textContent = `${v.marca} · ${v.sku}`;
+    document.getElementById('modal-prenda-nombre').textContent = v.nombre;
+    document.getElementById('modal-prenda-precio').textContent = `Bs. ${Number(v.precio).toFixed(2)}`;
+    document.getElementById('modal-prenda-atributos').textContent = `Talla ${v.talla} · ${v.color}`;
+
+    const stockEl = document.getElementById('modal-prenda-stock');
+    stockEl.textContent = `Stock: ${v.stock} unids.`;
+    stockEl.className = `px-3 py-1 rounded-full font-semibold ${
+        sinStock
+            ? 'bg-rose-500/20 text-rose-200 border border-rose-400/30'
+            : (v.stock <= 3 ? 'bg-amber-500/20 text-amber-200 border border-amber-400/30' : 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/30')
+    }`;
+
+    const imgBox = document.getElementById('modal-prenda-imagen-box');
+    if (v.imagen_url) {
+        imgBox.innerHTML = `<img src="${v.imagen_url}" alt="${v.nombre}" class="w-full h-full object-contain">`;
+    } else {
+        imgBox.innerHTML = `
+            <div class="flex flex-col items-center justify-center text-stone-500">
+                <i class="fa-solid fa-shirt text-4xl text-amber-600/80 mb-2"></i>
+                <span class="text-xs font-medium">Sin fotografía cargada</span>
+            </div>
+        `;
+    }
+
+    const btnAgregar = document.getElementById('btn-agregar-modal-prenda');
+    if (sinStock) {
+        btnAgregar.disabled = true;
+        btnAgregar.className = 'w-full bg-stone-700/60 text-stone-400 font-semibold py-3 px-4 rounded-2xl text-sm cursor-not-allowed flex items-center justify-center';
+        btnAgregar.innerHTML = '<i class="fa-solid fa-ban mr-2"></i> Agotado';
+    } else {
+        btnAgregar.disabled = false;
+        btnAgregar.className = 'w-full bg-gradient-to-r from-amber-600 to-rose-600 hover:from-amber-500 hover:to-rose-500 text-white font-semibold py-3 px-4 rounded-2xl text-sm shadow-lg shadow-amber-600/25 transition flex items-center justify-center';
+        btnAgregar.innerHTML = '<i class="fa-solid fa-cart-plus mr-2"></i> Agregar';
+    }
+
+    document.getElementById('modal-prenda').classList.remove('hidden');
+}
+
+function cerrarModalPrenda() {
+    prendaSeleccionadaModalId = null;
+    document.getElementById('modal-prenda').classList.add('hidden');
+}
+
+function confirmarAgregarDesdeModal() {
+    if (prendaSeleccionadaModalId === null) return;
+    const id = prendaSeleccionadaModalId;
+    cerrarModalPrenda();
+    agregarVariantePorId(id);
+}
+
+function abrirModalQr() {
+    document.getElementById('modal-qr').classList.remove('hidden');
+}
+
+function cerrarModalQr() {
+    document.getElementById('modal-qr').classList.add('hidden');
+}
+
+function resetearVerificacionQr() {
+    pagoQrVerificado = false;
+    const estadoTxt = document.getElementById('qr-estado-texto');
+    const btnVerif = document.getElementById('btn-verificar-qr');
+    const box = document.getElementById('qr-verificacion-box');
+
+    if (box) {
+        box.classList.remove('bg-emerald-950/50', 'border-emerald-400/35');
+        box.classList.add('bg-amber-950/45', 'border-amber-400/30');
+    }
+    if (estadoTxt) {
+        estadoTxt.className = 'text-xs text-amber-200/85 font-medium';
+        estadoTxt.innerText = 'Pendiente de confirmación bancaria.';
+    }
+    if (btnVerif) {
+        btnVerif.className = 'w-full bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-stone-950 font-bold py-2.5 px-4 rounded-xl transition text-xs flex items-center justify-center shadow-lg shadow-amber-600/20';
+        btnVerif.innerHTML = '<i class="fa-solid fa-shield-check mr-2"></i> Verificar Pago QR';
+    }
+}
+
+function reiniciarEstadoCobro() {
+    resetearVerificacionQr();
+    const selectMetodo = document.getElementById('metodo-pago');
+    const qrBox = document.getElementById('qr-verificacion-box');
+    if (selectMetodo) {
+        selectMetodo.value = 'Efectivo';
+    }
+    if (qrBox) {
+        qrBox.classList.add('hidden');
+    }
+}
+
+function verificarPagoQr() {
+    pagoQrVerificado = true;
+    const estadoTxt = document.getElementById('qr-estado-texto');
+    const btnVerif = document.getElementById('btn-verificar-qr');
+    const box = document.getElementById('qr-verificacion-box');
+
+    if (box) {
+        box.classList.remove('bg-amber-950/45', 'border-amber-400/30');
+        box.classList.add('bg-emerald-950/50', 'border-emerald-400/35');
+    }
+    if (estadoTxt) {
+        estadoTxt.className = 'text-xs text-emerald-200 font-semibold';
+        estadoTxt.innerText = 'Pago por transferencia QR verificado.';
+    }
+    if (btnVerif) {
+        btnVerif.className = 'w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold py-2.5 px-4 rounded-xl transition text-xs flex items-center justify-center shadow-sm';
+        btnVerif.innerHTML = '<i class="fa-solid fa-check-double mr-2"></i> Pago QR Verificado';
+    }
+}
+
+function limpiarDatosCliente() {
+    document.getElementById('cliente-nombre').value = '';
+    document.getElementById('cliente-id-nit').value = '';
+    document.getElementById('cliente-celular').value = '';
+}
+
+async function cargarCatalogoPOS() {
+    try {
+        let response = await fetch('/api/inventario/lista');
+        if (response.ok) {
+            listaVariantesGlobal = await response.json();
+            filtrarCatalogo();
+        }
+    } catch (e) { console.error(e); }
+}
+
+function limpiarBusquedaCatalogo() {
+    const input = document.getElementById('buscar-prenda-input');
+    input.value = '';
+    input.focus();
+    filtrarCatalogo();
+}
+
+function filtrarCatalogo() {
+    const query = (document.getElementById('buscar-prenda-input').value || '').trim().toLowerCase();
+    const filtradas = listaVariantesGlobal.filter(v => {
+        if (!query) return true;
+        const texto = `${v.nombre} ${v.marca} ${v.categoria || ''} ${v.talla} ${v.color} ${v.sku}`.toLowerCase();
+        return texto.includes(query);
+    });
+    renderizarCatalogoCuadros(filtradas);
+}
+
+function renderizarCatalogoCuadros(variantes) {
+    const grid = document.getElementById('catalogo-grid');
+    const countBadge = document.getElementById('catalogo-count');
+    countBadge.innerText = `${variantes.length} ${variantes.length === 1 ? 'prenda' : 'prendas'}`;
+
+    if (!variantes.length) {
+        grid.innerHTML = `
+            <div class="col-span-full py-10 text-center text-stone-400 text-sm italic">
+                No se encontraron prendas con ese criterio de búsqueda.
+            </div>
+        `;
+        return;
+    }
+
+    grid.innerHTML = '';
+    variantes.forEach(v => {
+        const sinStock = v.stock <= 0;
+        const stockBadgeClass = sinStock
+            ? 'bg-rose-500/20 text-rose-200 border border-rose-400/30'
+            : (v.stock <= 3 ? 'bg-amber-500/20 text-amber-200 border border-amber-400/30' : 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/30');
+
+        const visualMedia = v.imagen_url
+            ? `<img src="${v.imagen_url}" alt="${v.nombre}" class="pos-prenda-img">`
+            : `<div class="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-amber-950/60 to-stone-900/80 text-stone-400">
+                   <i class="fa-solid fa-shirt text-2xl text-amber-300/80 mb-1"></i>
+                   <span class="text-[10px] font-medium">Sin foto</span>
+               </div>`;
+
+        const card = document.createElement('div');
+        card.className = `pos-card-float group rounded-2xl overflow-hidden flex flex-col justify-between cursor-pointer ${
+            sinStock ? 'opacity-70' : ''
+        }`;
+        card.onclick = () => abrirModalPrenda(v.id);
+
+        card.innerHTML = `
+            <div>
+                <div class="pos-prenda-thumb h-36 w-full p-2 flex items-center justify-center overflow-hidden">
+                    ${visualMedia}
+                </div>
+                <div class="p-3 space-y-1.5">
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="text-[10px] font-semibold uppercase text-amber-200/70 truncate">${v.marca}</span>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${stockBadgeClass}">
+                            Stock: ${v.stock}
+                        </span>
+                    </div>
+                    <h4 class="text-xs font-bold text-stone-100 line-clamp-2 leading-snug">${v.nombre}</h4>
+                    <p class="text-[11px] text-stone-400">Talla ${v.talla} · ${v.color}</p>
+                </div>
+            </div>
+            <div class="px-3 pb-3 pt-1.5 flex items-center justify-between border-t border-amber-200/10">
+                <span class="text-xs font-extrabold text-amber-300">Bs. ${Number(v.precio).toFixed(2)}</span>
+                <span class="text-[11px] font-semibold ${sinStock ? 'text-stone-400' : 'text-amber-200 group-hover:text-amber-300 group-hover:underline'}">
+                    ${sinStock ? 'Ver detalle' : 'Ver / Agregar'}
+                </span>
+            </div>
+        `;
+        grid.appendChild(card);
+    });
+}
+
+function agregarVariantePorId(idSeleccionado) {
+    const v = listaVariantesGlobal.find(item => item.id === idSeleccionado);
+    if (!v) return;
+    if (v.stock <= 0) {
+        mostrarToast('Esta prenda no tiene stock disponible.', 'error');
+        return;
+    }
+    agregarProductoAlCarritoObj({
+        id: v.id,
+        nombre: `${v.nombre} (${v.talla} / ${v.color}) - ${v.marca}`,
+        precio: v.precio,
+        stock: v.stock
+    });
+    mostrarToast(`Agregado: ${v.nombre}`, 'success');
+}
+
+function agregarProductoAlCarritoObj(producto) {
+    let existente = carrito.find(item => item.id === producto.id);
+    if (existente) {
+        if (existente.cantidad < producto.stock) { existente.cantidad++; }
+        else { mostrarToast('Stock máximo alcanzado para esta prenda.', 'error'); return; }
+    } else {
+        carrito.push({ id: producto.id, nombre: producto.nombre, precio: producto.precio, cantidad: 1, stock: producto.stock });
+    }
+    renderizarCarrito();
+}
+
+function renderizarCarrito() {
+    const tbody = document.getElementById('cart-table-body');
+    const itemCount = document.getElementById('item-count');
+    if (carrito.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-stone-400 italic">No hay prendas agregadas a la venta actual</td></tr>`;
+        itemCount.innerText = `0 ítems`;
+        document.getElementById('summary-subtotal').innerText = 'Bs. 0.00';
+        document.getElementById('summary-total').innerText = 'Bs. 0.00';
+        return;
+    }
+    tbody.innerHTML = '';
+    let totalGeneral = 0, totalItems = 0;
+    carrito.forEach((item, index) => {
+        let subtotal = item.precio * item.cantidad;
+        totalGeneral += subtotal; totalItems += item.cantidad;
+        tbody.innerHTML += `
+            <tr class="hover:bg-amber-500/5 transition">
+                <td class="p-4 font-medium text-stone-100">${item.nombre}</td>
+                <td class="p-4 text-stone-300">Bs. ${item.precio.toFixed(2)}</td>
+                <td class="p-4"><input type="number" min="1" max="${item.stock}" value="${item.cantidad}" onchange="cambiarCantidad(${index}, this.value)" class="pos-input w-16 px-2 py-1.5 rounded-xl text-center text-sm font-semibold"></td>
+                <td class="p-4 font-bold text-amber-300">Bs. ${subtotal.toFixed(2)}</td>
+                <td class="p-4 text-center"><button onclick="eliminarItem(${index})" class="text-rose-400 hover:text-rose-300 transition"><i class="fa-solid fa-trash-can"></i></button></td>
+            </tr>
+        `;
+    });
+    itemCount.innerText = `${totalItems} ítems`;
+    document.getElementById('summary-subtotal').innerText = `Bs. ${totalGeneral.toFixed(2)}`;
+    document.getElementById('summary-total').innerText = `Bs. ${totalGeneral.toFixed(2)}`;
+}
+
+function cambiarCantidad(index, val) {
+    let cant = parseInt(val);
+    if (cant > 0 && cant <= carrito[index].stock) { carrito[index].cantidad = cant; }
+    else { mostrarToast('Cantidad inválida o supera el stock disponible.', 'error'); carrito[index].cantidad = 1; }
+    renderizarCarrito();
+}
+
+function eliminarItem(index) { carrito.splice(index, 1); renderizarCarrito(); }
+
+async function procesarVenta() {
+    if (carrito.length === 0) {
+        mostrarToast('El carrito de venta se encuentra vacío.', 'error');
+        return;
+    }
+
+    const metodoPago = document.getElementById('metodo-pago').value;
+    const clienteNombre = document.getElementById('cliente-nombre').value.trim();
+    const clienteIdNit = document.getElementById('cliente-id-nit').value.trim();
+    const clienteCelular = document.getElementById('cliente-celular').value.trim();
+
+    if (metodoPago === 'QR' && !pagoQrVerificado) {
+        mostrarToast('Primero presiona "Verificar Pago QR" para confirmar la transferencia.', 'error');
+        return;
+    }
+
+    try {
+        let response = await fetch('/api/procesar_venta', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                items: carrito,
+                metodo_pago: metodoPago,
+                cliente_nombre: clienteNombre,
+                cliente_id_nit: clienteIdNit,
+                cliente_celular: clienteCelular
+            })
+        });
+
+        let resultado = await response.json();
+        if (response.ok) {
+            mostrarToast(`¡Venta procesada con éxito! Nota #${resultado.venta_id}`, 'success');
+            window.open(`/venta/pdf/${resultado.venta_id}`, '_blank');
+            carrito = [];
+            limpiarDatosCliente();
+            reiniciarEstadoCobro();
+            renderizarCarrito();
+            cargarCatalogoPOS();
+        } else {
+            mostrarToast(`Error: ${resultado.error}`, 'error');
+        }
+    } catch (error) {
+        mostrarToast('Error de conexión al procesar la venta.', 'error');
+    }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Iniciar Sesión - Boutique Atlantis</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        @keyframes floatLogin {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .login-glass-card {
+            background: rgba(20, 15, 12, 0.14);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(251, 191, 36, 0.32);
+            box-shadow: 0 24px 60px -15px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+            animation: floatLogin 6.5s ease-in-out infinite;
+        }
+        .login-glass-card:hover {
+            background: rgba(24, 18, 14, 0.22);
+            border-color: rgba(251, 191, 36, 0.55);
+            box-shadow: 0 28px 68px -12px rgba(217, 119, 6, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+        }
+        .login-glass-input {
+            background: rgba(16, 12, 9, 0.24);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            border: 1px solid rgba(251, 191, 36, 0.28);
+            color: #ffffff;
+        }
+        .login-glass-input::placeholder {
+            color: rgba(255, 255, 255, 0.65);
+        }
+        .login-glass-input:focus {
+            outline: none;
+            border-color: rgba(251, 191, 36, 0.85);
+            background: rgba(20, 15, 12, 0.38);
+            box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2);
+        }
+    </style>
+</head>
+<body class="bg-[#14100d] text-stone-100 min-h-screen flex items-center justify-center p-4 relative overflow-hidden antialiased selection:bg-amber-400 selection:text-stone-950">
+
+    <div class="fixed inset-0 z-0 pointer-events-none select-none overflow-hidden">
+        <img id="login-bg-image"
+             src="{{ fondo_url if fondo_url else url_for('static', filename='uploads/fondo_dashboard.png') }}"
+             alt="Fondo Boutique Atlantis"
+             class="w-full h-full object-cover"
+             style="object-position: 62% 15%;">
+        <div class="absolute inset-0 bg-gradient-to-br from-stone-950/25 via-transparent to-amber-950/20"></div>
+    </div>
+
+    <div class="login-glass-card relative z-10 p-8 sm:p-9 rounded-3xl w-full max-w-md transition-all duration-300">
+        <div class="text-center mb-7">
+            <div class="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-tr from-amber-500/35 to-rose-500/35 text-amber-200 border border-amber-300/45 rounded-2xl mb-3.5 shadow-lg shadow-amber-500/20 backdrop-blur-md">
+                <i class="fa-solid fa-gem text-2xl drop-shadow"></i>
+            </div>
+            <h1 class="text-2xl font-extrabold text-white tracking-tight drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)]">Boutique Atlantis</h1>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="space-y-2.5 mb-5">
+                    {% for category, message in messages %}
+                        <div class="px-4 py-3 rounded-2xl text-xs font-medium flex items-center backdrop-blur-md border {% if category == 'danger' %}bg-rose-950/65 text-rose-100 border-rose-400/40{% else %}bg-amber-950/65 text-amber-100 border-amber-400/40{% endif %}">
+                            <i class="fa-solid {% if category == 'danger' %}fa-circle-exclamation text-rose-300{% else %}fa-circle-check text-amber-300{% endif %} mr-2.5 text-sm shrink-0"></i>
+                            <span>{{ message }}</span>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <form method="POST" class="space-y-5">
+            <div>
+                <label for="login-username" class="block text-xs font-bold uppercase tracking-wider text-amber-100 mb-1.5 drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)]">Usuario</label>
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-4 text-amber-300/90 pointer-events-none">
+                        <i class="fa-solid fa-user text-sm"></i>
+                    </span>
+                    <input type="text" id="login-username" name="username" required placeholder="propietario o vendedor"
+                           class="login-glass-input w-full pl-11 pr-4 py-3 rounded-2xl transition text-sm">
+                </div>
+            </div>
+
+            <div>
+                <label for="login-password" class="block text-xs font-bold uppercase tracking-wider text-amber-100 mb-1.5 drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)]">Contraseña</label>
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-4 text-amber-300/90 pointer-events-none">
+                        <i class="fa-solid fa-lock text-sm"></i>
+                    </span>
+                    <input type="password" id="login-password" name="password" required placeholder="••••••••"
+                           class="login-glass-input w-full pl-11 pr-12 py-3 rounded-2xl transition text-sm">
+                    <button type="button"
+                            id="toggle-password-btn"
+                            onclick="alternarVisibilidadPassword()"
+                            aria-label="Mostrar u ocultar contraseña"
+                            title="Mostrar / Ocultar contraseña"
+                            class="absolute inset-y-0 right-0 flex items-center pr-3.5 text-amber-200/80 hover:text-amber-200 transition cursor-pointer">
+                        <i id="toggle-password-icon" class="fa-solid fa-eye text-sm"></i>
+                    </button>
+                </div>
+            </div>
+
+            <button type="submit"
+                    class="w-full bg-gradient-to-r from-amber-600/95 to-rose-600/95 hover:from-amber-500 hover:to-rose-500 text-white font-bold py-3.5 rounded-2xl shadow-xl shadow-amber-600/25 hover:-translate-y-0.5 transition-all duration-200 text-sm border border-amber-200/25 cursor-pointer">
+                Iniciar Sesión
+            </button>
+        </form>
+    </div>
+
+    <script>
+        (function configurarFondoLogin() {
+            const img = document.getElementById('login-bg-image');
+            if (!img) return;
+
+            const candidatos = [
+                "{{ url_for('static', filename='uploads/fondo_dashboard.jpg') }}",
+                "{{ url_for('static', filename='uploads/fondo_dashboard.jpeg') }}",
+                "{{ url_for('static', filename='uploads/fondo_dashboard.webp') }}",
+                "{{ url_for('static', filename='uploads/fondo_dashboard.png') }}"
+            ];
+
+            let indice = 0;
+            img.onerror = function() {
+                if (indice < candidatos.length) {
+                    const siguiente = candidatos[indice++];
+                    if (img.src !== window.location.origin + siguiente) {
+                        img.src = siguiente;
+                        return;
+                    }
+                }
+                img.style.display = 'none';
+            };
+        })();
+
+        function alternarVisibilidadPassword() {
+            const inputPass = document.getElementById('login-password');
+            const icono = document.getElementById('toggle-password-icon');
+            if (!inputPass || !icono) return;
+
+            const esOculto = inputPass.type === 'password';
+            inputPass.type = esOculto ? 'text' : 'password';
+            icono.classList.toggle('fa-eye', !esOculto);
+            icono.classList.toggle('fa-eye-slash', esOculto);
+        }
+    </script>
+</body>
+</html>
