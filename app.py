@@ -187,7 +187,7 @@ def pos():
 def actualizar_qr():
     if current_user.rol != 'propietario':
         abort(403)
-    
+
     if 'qr_imagen' in request.files:
         file = request.files['qr_imagen']
         if file and allowed_file(file.filename):
@@ -309,26 +309,137 @@ def exportar_inventario_pdf():
     buffer.seek(0)
     return send_file(buffer, as_attachment=False, mimetype='application/pdf', download_name=f"catalogo_boutique_atlantis_{date.today().strftime('%Y%m%d')}.pdf")
 
+@app.route('/inventario/pdf/critico')
+@login_required
+def exportar_stock_critico_pdf():
+    if current_user.rol != 'propietario':
+        abort(403)
+
+    variantes = (
+        ProductoVariante.query
+        .join(ProductoBase)
+        .join(Categoria)
+        .join(Marca)
+        .filter(ProductoVariante.stock_actual <= ProductoVariante.stock_minimo)
+        .order_by(ProductoVariante.stock_actual.asc(), Categoria.nombre, ProductoBase.nombre, ProductoVariante.sku)
+        .all()
+    )
+
+    total_unidades = sum(v.stock_actual for v in variantes)
+    total_costo = sum(v.precio_compra * v.stock_actual for v in variantes)
+    total_venta = sum(v.precio * v.stock_actual for v in variantes)
+
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=landscape(letter), rightMargin=36, leftMargin=36, topMargin=36, bottomMargin=36)
+    story = []
+    styles = getSampleStyleSheet()
+
+    titulo_style = ParagraphStyle('SC1', parent=styles['Heading1'], fontName='Helvetica-Bold', fontSize=16, alignment=1)
+    sub_style = ParagraphStyle('SC2', parent=styles['Normal'], fontName='Helvetica', fontSize=9.5, alignment=1, textColor=colors.HexColor('#64748B'))
+    body_style = ParagraphStyle('SCB1', parent=styles['Normal'], fontName='Helvetica', fontSize=8.5)
+    bold_style = ParagraphStyle('SCB2', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=8.5)
+
+    story.append(Paragraph("BOUTIQUE ATLANTIS", titulo_style))
+    story.append(Paragraph(f"Reporte de Stock Crítico (Stock Actual menor o igual a Stock Mínimo) | Emitido: {datetime.now().strftime('%d/%m/%Y %H:%M')}", sub_style))
+    story.append(Spacer(1, 12))
+    story.append(HRFlowable(width="100%", thickness=1, color=colors.HexColor('#CBD5E1'), spaceAfter=12))
+
+    data = [[
+        Paragraph("<b>SKU</b>", bold_style),
+        Paragraph("<b>PRENDA / CATEGORÍA</b>", bold_style),
+        Paragraph("<b>MARCA</b>", bold_style),
+        Paragraph("<b>TALLA / COLOR</b>", bold_style),
+        Paragraph("<b>COSTO (Bs.)</b>", bold_style),
+        Paragraph("<b>PRECIO VENTA (Bs.)</b>", bold_style),
+        Paragraph("<b>STOCK / MÍN.</b>", bold_style)
+    ]]
+
+    for v in variantes:
+        data.append([
+            Paragraph(v.sku, bold_style),
+            Paragraph(f"{v.producto.nombre}<br/><font size='7.5' color='#64748B'>{v.producto.categoria.nombre}</font>", body_style),
+            Paragraph(v.producto.marca.nombre, body_style),
+            Paragraph(f"Talla: <b>{v.talla}</b> | Color: <b>{v.color}</b>", body_style),
+            Paragraph(f"Bs. {v.precio_compra:.2f}", body_style),
+            Paragraph(f"Bs. {v.precio:.2f}", bold_style),
+            Paragraph(f"<b>{v.stock_actual}</b> / {v.stock_minimo} unids.", bold_style)
+        ])
+
+    data.append([
+        Paragraph("", bold_style),
+        Paragraph("<b>TOTAL STOCK CRÍTICO</b>", bold_style),
+        Paragraph("", bold_style),
+        Paragraph("", bold_style),
+        Paragraph(f"<b>Bs. {total_costo:.2f}</b>", bold_style),
+        Paragraph(f"<b>Bs. {total_venta:.2f}</b>", bold_style),
+        Paragraph(f"<b>{total_unidades} unids.</b>", bold_style)
+    ])
+
+    tabla = Table(data, colWidths=[85, 195, 95, 145, 75, 85, 60], repeatRows=1)
+    tabla.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#F1F5F9')),
+        ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor('#FFE4E6')),
+        ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#CBD5E1')),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('TOPPADDING', (0, 0), (-1, -1), 6),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+        ('LEFTPADDING', (0, 0), (-1, -1), 6),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 6),
+    ]))
+
+    story.append(tabla)
+    doc.build(story)
+    buffer.seek(0)
+    return send_file(buffer, as_attachment=False, mimetype='application/pdf', download_name=f"stock_critico_boutique_atlantis_{date.today().strftime('%Y%m%d')}.pdf")
+
 @app.route('/inventario/agregar_producto', methods=['POST'])
 @login_required
 def agregar_producto():
     if current_user.rol != 'propietario':
         abort(403)
-    nombre = request.form['nombre']
-    cat_id = request.form['categoria_id']
-    marca_id = request.form['marca_id']
-    prod = ProductoBase(nombre=nombre, categoria_id=cat_id, marca_id=marca_id)
+
+    nombre = request.form['nombre'].strip()
+    cat_nombre = (request.form.get('categoria_nombre') or '').strip()
+    marca_nombre = (request.form.get('marca_nombre') or '').strip()
+
+    if not nombre or not cat_nombre or not marca_nombre:
+        flash('Debes completar el nombre, la categoría y la marca.', 'danger')
+        return redirect(url_for('inventario'))
+
+    cat = Categoria.query.filter(func.lower(Categoria.nombre) == cat_nombre.lower()).first()
+    if not cat:
+        cat = Categoria(nombre=cat_nombre)
+        db.session.add(cat)
+        db.session.flush()
+
+    marca = Marca.query.filter(func.lower(Marca.nombre) == marca_nombre.lower()).first()
+    if not marca:
+        marca = Marca(nombre=marca_nombre)
+        db.session.add(marca)
+        db.session.flush()
+
+    prod = ProductoBase(nombre=nombre, categoria_id=cat.id, marca_id=marca.id)
     db.session.add(prod)
-    db.session.commit()
-    
-    sku = request.form['sku']
-    talla = request.form['talla']
-    color = request.form['color']
+    db.session.flush()
+
+    sku = request.form['sku'].strip()
+    talla = request.form['talla'].strip()
+    color = request.form['color'].strip()
     p_compra = float(request.form['precio_compra'])
     p_venta = float(request.form['precio_venta'])
     stock = int(request.form['stock_actual'])
     imagen_guardada = guardar_imagen_prenda(request.files.get('imagen'))
-    var = ProductoVariante(producto_id=prod.id, sku=sku, talla=talla, color=color, precio_compra=p_compra, precio=p_venta, stock_actual=stock, imagen=imagen_guardada)
+
+    var = ProductoVariante(
+        producto_id=prod.id,
+        sku=sku,
+        talla=talla,
+        color=color,
+        precio_compra=p_compra,
+        precio=p_venta,
+        stock_actual=stock,
+        imagen=imagen_guardada
+    )
     db.session.add(var)
     db.session.commit()
     flash('Prenda agregada exitosamente.', 'success')
@@ -377,18 +488,18 @@ def gestionar_usuarios():
 def crear_usuario():
     if current_user.rol != 'propietario':
         abort(403)
-    
+
     username = request.form['username']
     nombre = request.form['nombre']
     password = request.form['password']
     rol = request.form['rol']
     telefono = request.form.get('telefono', '')
     ci = request.form.get('ci', '')
-    
+
     if Usuario.query.filter_by(username=username).first():
         flash('El nombre de usuario ya existe.', 'danger')
         return redirect(url_for('gestionar_usuarios'))
-    
+
     nombre_archivo_foto = 'default_user.png'
     if 'foto' in request.files:
         file = request.files['foto']
@@ -418,18 +529,18 @@ def crear_usuario():
 def editar_usuario(id):
     if current_user.rol != 'propietario':
         abort(403)
-    
+
     user = Usuario.query.get_or_404(id)
     user.nombre = request.form['nombre']
     user.username = request.form['username']
     user.rol = request.form['rol']
     user.telefono = request.form.get('telefono', '')
     user.ci = request.form.get('ci', '')
-    
+
     nuevo_pass = request.form.get('password')
     if nuevo_pass and len(nuevo_pass.strip()) > 0:
         user.password_hash = generate_password_hash(nuevo_pass)
-        
+
     if 'foto' in request.files:
         file = request.files['foto']
         if file and allowed_file(file.filename):
@@ -437,7 +548,7 @@ def editar_usuario(id):
             timestamp = datetime.now().strftime('%Y%m%d%H%M%S_')
             user.foto = timestamp + filename
             file.save(os.path.join(app.config['UPLOAD_FOLDER'], user.foto))
-            
+
     db.session.commit()
     flash(f'Datos del usuario {user.nombre} actualizados correctamente.', 'success')
     return redirect(url_for('gestionar_usuarios'))
@@ -450,7 +561,7 @@ def eliminar_usuario(id):
     if id == current_user.id:
         flash('No puedes eliminar tu propia cuenta activa.', 'danger')
         return redirect(url_for('gestionar_usuarios'))
-        
+
     user = Usuario.query.get_or_404(id)
     db.session.delete(user)
     db.session.commit()
