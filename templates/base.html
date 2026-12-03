@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Boutique Atlantis &amp; POS</title>
+    <title>Boutique Atlantis &amp; Ventas</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -52,7 +52,7 @@
                     </div>
                     <div>
                         <span class="font-bold text-lg tracking-tight block text-amber-100 group-hover:text-amber-300 transition">Boutique Atlantis</span>
-                        <span class="text-[10px] tracking-widest uppercase text-amber-300/80 font-semibold">Sistema POS &amp; ERP</span>
+                        <span class="text-[10px] tracking-widest uppercase text-amber-300/80 font-semibold">Sistema de Ventas &amp; ERP</span>
                     </div>
                 </a>
 
@@ -61,7 +61,7 @@
                         <i class="fa-solid fa-chart-pie mr-1.5 text-amber-300"></i> Dashboard
                     </a>
                     <a href="{{ url_for('pos') }}" class="btn-flotante px-4 py-2 rounded-xl text-sm font-medium flex items-center {% if request.endpoint == 'pos' %}btn-flotante-activo{% else %}text-stone-300 border border-transparent{% endif %}">
-                        <i class="fa-solid fa-cash-register mr-1.5 text-amber-300"></i> POS
+                        <i class="fa-solid fa-cash-register mr-1.5 text-amber-300"></i> Ventas
                     </a>
                     <a href="{{ url_for('inventario') }}" class="btn-flotante px-4 py-2 rounded-xl text-sm font-medium flex items-center {% if request.endpoint == 'inventario' %}btn-flotante-activo{% else %}text-stone-300 border border-transparent{% endif %}">
                         <i class="fa-solid fa-shirt mr-1.5 text-amber-300"></i> Inventario
